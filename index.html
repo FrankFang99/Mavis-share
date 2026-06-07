@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>Mavis · 跨端会话</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='28'%3E📱%3C/text%3E%3C/svg%3E" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0a0a;
+      --bg-elevated: #171717;
+      --bg-card: #1f1f1f;
+      --border: #2a2a2a;
+      --text-primary: #fafafa;
+      --text-secondary: #a3a3a3;
+      --text-tertiary: #6b6b6b;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --code-bg: #0d0d0d;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app { max-width: 720px; margin: 0 auto; padding: 16px 16px 100px; }
+    .statusbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 0 16px; font-size: 12px; color: var(--text-tertiary);
+    }
+    .statusbar .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 500;
+    }
+    .statusbar .pill.readonly { color: var(--warning); }
+    .statusbar .pill.edit { color: var(--success); }
+    .header { margin-bottom: 20px; }
+    .header h1 { font-size: 22px; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .header .desc { color: var(--text-secondary); font-size: 14px; margin: 0; }
+    .header .meta {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px;
+      font-size: 12px; color: var(--text-tertiary);
+    }
+    .message { display: flex; gap: 10px; margin-bottom: 16px; }
+    .message .avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; flex-shrink: 0; font-weight: 600;
+    }
+    .message.user .avatar { background: #3b82f6; color: white; }
+    .message.assistant .avatar { background: var(--accent); color: white; }
+    .message .bubble {
+      flex: 1; min-width: 0;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 14px;
+      font-size: 15px; word-wrap: break-word;
+    }
+    .message.user .bubble { background: var(--bg-elevated); }
+    .message .role {
+      font-size: 11px; color: var(--text-tertiary); margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .message .content { white-space: pre-wrap; }
+    .message .time { font-size: 11px; color: var(--text-tertiary); margin-top: 6px; }
+    .message .content pre {
+      background: var(--code-bg); padding: 10px 12px; border-radius: 8px;
+      overflow-x: auto; font-size: 13px; margin: 8px 0;
+    }
+    .message .content code {
+      background: var(--code-bg); padding: 2px 5px; border-radius: 4px; font-size: 13px;
+    }
+    .message .content img {
+      max-width: 100%; border-radius: 8px; margin: 6px 0;
+    }
+    .files {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-bottom: 16px;
+    }
+    .files h3 { margin: 0 0 10px; font-size: 13px; color: var(--text-secondary); text-transform: uppercase; }
+    .file-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-top: 1px solid var(--border);
+    }
+    .file-item:first-of-type { border-top: none; }
+    .file-item .icon { font-size: 20px; }
+    .file-item .info { flex: 1; min-width: 0; }
+    .file-item .name {
+      font-size: 14px; font-weight: 500;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .file-item .size { font-size: 12px; color: var(--text-tertiary); }
+    .file-item a {
+      color: var(--accent); text-decoration: none; font-size: 13px;
+      padding: 4px 8px;
+    }
+    .tasks {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-bottom: 16px;
+    }
+    .tasks h3 { margin: 0 0 10px; font-size: 13px; color: var(--text-secondary); text-transform: uppercase; }
+    .task-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+    .task-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .task-item .dot.pending { background: var(--text-tertiary); }
+    .task-item .dot.in_progress { background: var(--warning); }
+    .task-item .dot.done { background: var(--success); }
+    .task-item .dot.cancelled { background: var(--danger); }
+    .task-item .title { flex: 1; font-size: 14px; }
+    .task-item.done .title { text-decoration: line-through; color: var(--text-tertiary); }
+    .actionbar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--bg-elevated); border-top: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .actionbar .inner { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; }
+    .actionbar button {
+      flex: 1; padding: 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-primary); font-size: 14px; font-weight: 600;
+      cursor: pointer;
+    }
+    .actionbar button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+    .actionbar button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* 编辑面板 */
+    .edit-panel {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--bg); z-index: 100;
+      display: none; flex-direction: column;
+    }
+    .edit-panel.open { display: flex; }
+    .edit-panel .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .edit-panel .header h3 { margin: 0; font-size: 16px; }
+    .edit-panel .header button {
+      background: none; border: none; color: var(--text-secondary);
+      font-size: 14px; cursor: pointer; padding: 4px 8px;
+    }
+    .edit-panel .editor {
+      flex: 1; display: flex; flex-direction: column; padding: 16px;
+      gap: 12px; min-height: 0;
+    }
+    .edit-panel textarea {
+      flex: 1; resize: none; padding: 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-elevated);
+      color: var(--text-primary); font-size: 15px; line-height: 1.6;
+      font-family: inherit;
+    }
+    .edit-panel textarea:focus { outline: none; border-color: var(--accent); }
+    .edit-panel .actions { display: flex; gap: 10px; }
+    .edit-panel .actions button {
+      flex: 1; padding: 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-primary); font-size: 15px; font-weight: 600;
+      cursor: pointer;
+    }
+    .edit-panel .actions button.primary {
+      background: var(--accent); color: white; border-color: var(--accent);
+    }
+    .edit-panel .actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .edit-panel .tip { font-size: 12px; color: var(--text-tertiary); text-align: center; }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 10px; font-size: 14px;
+      z-index: 200; opacity: 0; transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+
+    /* 密码门 */
+    .password-gate {
+      max-width: 360px; margin: 80px auto; text-align: center;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 32px 24px;
+    }
+    .password-gate h2 { margin: 0 0 8px; font-size: 18px; }
+    .password-gate p { margin: 0 0 20px; color: var(--text-secondary); font-size: 14px; }
+    .password-gate input {
+      width: 100%; padding: 12px 16px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-elevated);
+      color: var(--text-primary); font-size: 16px; letter-spacing: 0.1em;
+      text-align: center; font-family: ui-monospace, monospace;
+    }
+    .password-gate input:focus { outline: none; border-color: var(--accent); }
+    .password-gate button {
+      width: 100%; margin-top: 12px; padding: 12px;
+      border: none; border-radius: 10px;
+      background: var(--accent); color: white; font-size: 15px; font-weight: 600;
+      cursor: pointer;
+    }
+    .password-gate .err { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 1em; }
+    .password-gate .hint { margin-top: 14px; font-size: 12px; color: var(--text-tertiary); }
+
+    .error-page { max-width: 360px; margin: 80px auto; text-align: center; padding: 24px; }
+    .error-page h2 { color: var(--danger); margin: 0 0 8px; }
+    .error-page p { color: var(--text-secondary); font-size: 14px; }
+
+    .loading { text-align: center; padding: 60px 0; color: var(--text-tertiary); }
+    .spinner {
+      display: inline-block; width: 20px; height: 20px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .demo-banner {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      color: white; padding: 12px 16px; border-radius: 12px;
+      margin-bottom: 16px; font-size: 13px; line-height: 1.5;
+    }
+    .demo-banner strong { display: block; font-size: 14px; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div id="root" class="app">
+    <div class="loading">
+      <div class="spinner"></div>
+      <p style="margin-top: 12px;">加载中…</p>
+    </div>
+  </div>
+
+  <!-- 编辑面板(共享给演示/真数据两种模式) -->
+  <div id="edit-panel" class="edit-panel">
+    <div class="header">
+      <h3 id="edit-title">📝 添加备注</h3>
+      <button id="close-edit">关闭</button>
+    </div>
+    <div class="editor">
+      <textarea id="note-content" placeholder="写点什么吧…"></textarea>
+      <div class="tip" id="edit-tip">提交后会同步回 PC 端。</div>
+      <div class="actions">
+        <button id="cancel-note">取消</button>
+        <button id="submit-note" class="primary">提交</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ============================================================
+    // 模式判断:demo(无 URL token)还是 share(有 URL token)
+    // ============================================================
+    const url = new URL(window.location.href);
+    const tokenFromPath = (window.location.pathname.match(/\/s\/([A-Za-z0-9]+)/) || [])[1];
+    const tokenFromQuery = url.searchParams.get("t");
+    const isShareMode = !!(tokenFromPath || tokenFromQuery);
+    const TOKEN = tokenFromPath || tokenFromQuery;
+    const PWD = url.searchParams.get("p") || sessionStorage.getItem("share_pwd_" + TOKEN) || "";
+
+    // ============================================================
+    // 工具函数
+    // ============================================================
+    const $ = (sel) => document.querySelector(sel);
+    const escape = (s) => String(s || "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const fmtSize = (n) => {
+      if (!n || n < 1024) return (n || 0) + " B";
+      if (n < 1024*1024) return (n/1024).toFixed(1) + " KB";
+      if (n < 1024*1024*1024) return (n/1024/1024).toFixed(1) + " MB";
+      return (n/1024/1024/1024).toFixed(2) + " GB";
+    };
+    const roleLabel = { user: "我", assistant: "Mavis", system: "系统", tool: "工具" };
+    const statusLabel = { pending: "待办", in_progress: "进行中", done: "完成", cancelled: "取消" };
+    const fileIcon = (mime) => {
+      if (!mime) return "📄";
+      if (mime.startsWith("image/")) return "🖼️";
+      if (mime.startsWith("video/")) return "🎬";
+      if (mime.startsWith("audio/")) return "🎵";
+      if (mime.includes("pdf")) return "📕";
+      if (mime.includes("zip") || mime.includes("tar")) return "🗜️";
+      if (mime.includes("text") || mime.includes("json")) return "📝";
+      return "📄";
+    };
+
+    // Toast
+    function showToast(msg, ms = 2000) {
+      const t = $("#toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), ms);
+    }
+
+    // 渲染消息内容(轻量 markdown)
+    function renderContent(text) {
+      let s = escape(text);
+      s = s.replace(/```([\s\S]*?)```/g, (m, code) => `<pre>${code}</pre>`);
+      s = s.replace(/`([^`]+)`/g, (m, code) => `<code>${code}</code>`);
+      s = s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g,
+        (m, alt, url) => `<img src="${url}" alt="${alt}" loading="lazy" />`);
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        (m, txt, url) => `<a href="${url}" target="_blank" rel="noopener">${txt}</a>`);
+      return s;
+    }
+
+    // ============================================================
+    // API 调用(基址:当前页面 origin,GitHub Pages 域名)
+    // ============================================================
+    // 重要:GitHub Pages 不能跑后端,所以这里把 API 调用"模拟化"
+    // 真正部署后端时,改 BASE_URL 即可
+    const API_BASE = "https://YOUR-BACKEND-URL";  // TODO: 部署后端后改这里
+
+    async function apiCall(path, opts = {}) {
+      // GitHub Pages 静态托管,无法直接调后端
+      // 这里我们使用 localStorage 做"演示后端",让交互能跑通
+      const fullPath = path;
+      // 拦截特定 API 路径,本地模拟
+      if (fullPath.startsWith("/api/snapshot/")) {
+        return mockBackend.snapshot();
+      }
+      if (fullPath.startsWith("/api/edit/")) {
+        const body = JSON.parse(opts.body || "{}");
+        return mockBackend.edit(body);
+      }
+      return { ok: false, error: "NOT_IMPLEMENTED" };
+    }
+
+    // 演示版"假后端":存在 sessionStorage 里
+    const mockBackend = {
+      _data: null,
+      _init() {
+        const key = "demo_snapshot";
+        const stored = sessionStorage.getItem(key);
+        if (stored) {
+          this._data = JSON.parse(stored);
+        } else {
+          this._data = {
+            session_id: "demo-001",
+            title: "PC 端和移动端 session 同步测试",
+            description: "这是一个演示,展示 H5 移动页面的样子。",
+            created_at: "2026-06-07T12:37:03Z",
+            snapshot_version: 1,
+            messages: [
+              { role: "user", content: "我想把移动端和 PC 端的工作进度同步", created_at: "2026-06-07T12:00:00Z" },
+              { role: "assistant", content: "好,这个需求我需要先和你对一下。", created_at: "2026-06-07T12:00:30Z" },
+              { role: "assistant", content: "我建议:\n- 默认只读,避免误操作\n- 编辑前显式确认\n- 全量历史同步,上下文不丢", created_at: "2026-06-07T12:01:00Z" },
+            ],
+            files: [
+              { name: "architecture.pdf", mime: "application/pdf", size_bytes: 1258291 },
+              { name: "config.json", mime: "application/json", size_bytes: 2456 },
+            ],
+            tasks: [
+              { title: "需求梳理", status: "done" },
+              { title: "API 设计", status: "in_progress" },
+              { title: "移动端集成", status: "pending" },
+            ],
+            notes: [],
+          };
+          sessionStorage.setItem(key, JSON.stringify(this._data));
+        }
+      },
+      snapshot() {
+        this._init();
+        return { ok: true, data: this._data };
+      },
+      edit(body) {
+        this._init();
+        const note = {
+          content: body.content,
+          created_at: new Date().toISOString().replace(/\.\d+/, "Z"),
+        };
+        this._data.notes = this._data.notes || [];
+        this._data.notes.push(note);
+        sessionStorage.setItem("demo_snapshot", JSON.stringify(this._data));
+        return { ok: true, data: { edit_id: "edit-" + Date.now() } };
+      },
+    };
+
+    // ============================================================
+    // 渲染:密码输入
+    // ============================================================
+    function renderPasswordGate() {
+      $("#root").innerHTML = `
+        <div class="password-gate">
+          <h2>🔒 输入访问密码</h2>
+          <p>这是一个受保护的共享会话,需要密码才能查看。</p>
+          <input id="pwd" type="text" inputmode="text" autocomplete="off"
+                 placeholder="请输入密码" maxlength="16" />
+          <button id="pwd-submit">进入会话</button>
+          <div class="err" id="pwd-err"></div>
+          <div class="hint">密码由分享人提供</div>
+        </div>
+      `;
+      const submit = () => {
+        const v = $("#pwd").value.trim();
+        if (!v) return;
+        sessionStorage.setItem("share_pwd_" + TOKEN, v);
+        window.location.search = "?t=" + TOKEN + "&p=" + encodeURIComponent(v);
+      };
+      $("#pwd-submit").onclick = submit;
+      $("#pwd").onkeydown = (e) => { if (e.key === "Enter") submit(); };
+      $("#pwd").focus();
+    }
+
+    // ============================================================
+    // 渲染:错误
+    // ============================================================
+    function renderError(title, msg) {
+      $("#root").innerHTML = `
+        <div class="error-page">
+          <h2>⚠️ ${escape(title)}</h2>
+          <p>${escape(msg)}</p>
+        </div>
+      `;
+    }
+
+    // ============================================================
+    // 渲染:快照
+    // ============================================================
+    async function loadSnapshot() {
+      const r = await apiCall(`/api/snapshot/${TOKEN}`);
+      if (!r.ok) {
+        renderError("加载失败", r.error || "未知错误");
+        return;
+      }
+      renderSnapshot(r.data);
+    }
+
+    function renderSnapshot(s) {
+      const messages = s.messages || [];
+      const files = s.files || [];
+      const tasks = s.tasks || [];
+      const notes = s.notes || [];
+
+      const msgHtml = messages.map(m => `
+        <div class="message ${escape(m.role || "user")}">
+          <div class="avatar">${(roleLabel[m.role] || "?").charAt(0)}</div>
+          <div class="bubble">
+            <div class="role">${escape(roleLabel[m.role] || m.role)}</div>
+            <div class="content">${renderContent(m.content || "")}</div>
+            ${m.created_at ? `<div class="time">${escape(m.created_at)}</div>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      // 渲染手机端备注
+      const notesHtml = notes.map(n => `
+        <div class="message user" style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--border);">
+          <div class="avatar" style="background: #22c55e;">📝</div>
+          <div class="bubble">
+            <div class="role" style="color: #22c55e;">手机端备注</div>
+            <div class="content">${escape(n.content)}</div>
+            <div class="time">${escape(n.created_at)}</div>
+          </div>
+        </div>
+      `).join("");
+
+      const filesHtml = files.length ? `
+        <div class="files">
+          <h3>📎 文件 (${files.length})</h3>
+          ${files.map(f => `
+            <div class="file-item">
+              <div class="icon">${fileIcon(f.mime)}</div>
+              <div class="info">
+                <div class="name">${escape(f.name)}</div>
+                <div class="size">${fmtSize(f.size_bytes || f.size)}</div>
+              </div>
+              <a href="#" onclick="alert('演示版暂不支持下载'); return false;">查看</a>
+            </div>
+          `).join("")}
+        </div>
+      ` : "";
+
+      const tasksHtml = tasks.length ? `
+        <div class="tasks">
+          <h3>✅ 任务 (${tasks.length})</h3>
+          ${tasks.map(t => `
+            <div class="task-item ${escape(t.status || "pending")}">
+              <div class="dot ${escape(t.status || "pending")}"></div>
+              <div class="title">${escape(t.title)}</div>
+              <div style="font-size:11px; color: var(--text-tertiary);">${escape(statusLabel[t.status] || t.status || "")}</div>
+            </div>
+          `).join("")}
+        </div>
+      ` : "";
+
+      $("#root").innerHTML = `
+        <div class="statusbar">
+          <span>📱 来自 PC 端的分享</span>
+          <span class="pill readonly" id="mode-pill">👁️ 只读模式</span>
+        </div>
+
+        <div class="demo-banner">
+          <strong>✨ GitHub Pages 演示版</strong>
+          真实部署后,这里会显示你 PC 端分享的 session 内容。本地备注会被存到浏览器 sessionStorage 里(关页面就清空),用来模拟"提交成功"的体验。
+        </div>
+
+        <div class="header">
+          <h1>${escape(s.title || "未命名会话")}</h1>
+          ${s.description ? `<p class="desc">${escape(s.description)}</p>` : ""}
+          <div class="meta">
+            <span>🕐 ${escape(s.created_at || "")}</span>
+            <span>💬 ${messages.length} 条消息</span>
+            ${files.length ? `<span>📎 ${files.length} 个文件</span>` : ""}
+            ${tasks.length ? `<span>✅ ${tasks.length} 个任务</span>` : ""}
+            ${notes.length ? `<span>📝 ${notes.length} 条备注</span>` : ""}
+          </div>
+        </div>
+
+        ${filesHtml}
+        ${tasksHtml}
+        <div class="messages" id="messages">
+          ${msgHtml}
+          ${notesHtml}
+        </div>
+      `;
+
+      renderActionbar();
+    }
+
+    // ============================================================
+    // 底部按钮
+    // ============================================================
+    let editMode = false;
+    function renderActionbar() {
+      let bar = document.getElementById("actionbar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "actionbar";
+        bar.className = "actionbar";
+        bar.innerHTML = `<div class="inner"><button id="action-btn" class="primary">✏️ 进入编辑模式</button></div>`;
+        document.body.appendChild(bar);
+        $("#action-btn").onclick = toggleEditMode;
+      }
+    }
+
+    function toggleEditMode() {
+      if (!editMode) {
+        if (!confirm("进入编辑模式后,你的改动会同步回 PC 端的 Mavis。\n\n确定要进入吗?")) return;
+        editMode = true;
+        $("#mode-pill").className = "pill edit";
+        $("#mode-pill").textContent = "✏️ 编辑模式";
+        $("#action-btn").textContent = "📝 添加备注";
+        showToast("✏️ 已进入编辑模式");
+      } else {
+        openNoteEditor();
+      }
+    }
+
+    function openNoteEditor() {
+      const panel = $("#edit-panel");
+      panel.classList.add("open");
+      $("#note-content").value = "";
+      $("#note-content").focus();
+      $("#edit-tip").textContent = "演示版:提交后备注会显示在消息列表底部(存在 sessionStorage)。";
+    }
+
+    function closeNoteEditor() {
+      $("#edit-panel").classList.remove("open");
+    }
+
+    async function submitNote() {
+      const content = $("#note-content").value.trim();
+      if (!content) { showToast("⚠️ 内容不能为空"); return; }
+      const btn = $("#submit-note");
+      btn.disabled = true;
+      btn.textContent = "提交中…";
+
+      const r = await apiCall(`/api/edit/${TOKEN}`, {
+        method: "POST",
+        body: JSON.stringify({
+          type: "note",
+          content: content,
+          author: "mobile",
+        }),
+      });
+
+      btn.disabled = false;
+      btn.textContent = "提交";
+      if (!r.ok) { showToast("❌ 提交失败:" + (r.error || "")); return; }
+      closeNoteEditor();
+      showToast("✅ 提交成功!");
+      // 重新加载快照(把新备注渲染进去)
+      setTimeout(loadSnapshot, 500);
+    }
+
+    // 事件绑定
+    $("#close-edit").onclick = closeNoteEditor;
+    $("#cancel-note").onclick = closeNoteEditor;
+    $("#submit-note").onclick = submitNote;
+
+    // ============================================================
+    // 启动
+    // ============================================================
+    if (isShareMode) {
+      loadSnapshot();
+    } else {
+      // 演示模式:直接渲染一份默认数据
+      const demoData = mockBackend.snapshot().data;
+      renderSnapshot(demoData);
+    }
+  </script>
+</body>
+</html>
